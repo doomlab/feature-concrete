@@ -36,6 +36,10 @@ Still to do: embedding-based semantic distance, corpus-based (for example OpenSu
 | `data/mcrae_vinson_features.csv` | Reprocessed McRae et al. (2005) and Vinson & Vigliocco (2008) feature norms in long form: `cue`, `feature`, `production_frequency` (number of participants listing it), and `source` (`m` = McRae, `v` = Vinson). 19,974 rows. | Word-Norms-2 project (`4 analysis/m and v prop/mv_reprocess.txt`) |
 | `data/lancaster_norms.csv` | Mean ratings on 11 sensorimotor dimensions, used to compute cue-feature distance | Lynott, Connell, Brysbaert, Brand, & Carney (2020) |
 
+### Large external data (subtitle corpus)
+
+The OpenSubtitles2024 text used for collocational frequency and next-word probability is too large for the repository. It lives in a shared folder outside it (currently on the external drive: `research-data/open_subs/<lang>/<lang>.txt`). To use it, copy `.Renviron.example` to `.Renviron` (gitignored), set `RESEARCH_DATA_DIR` to that folder, and restart R. [analysis/paths.R](analysis/paths.R) then gives `subs_path("en")`, and stops with a clear message if the drive isn't connected or the file is missing. The English dump isn't downloaded yet: `02-Stimuli/01_subs_count.rmd` in ML-One-Network (with `lang_code <- "en"`) downloads and decompresses it. The folder layout and file conventions are in the `README.md` at the top of the data folder.
+
 ## Reproducing the analyses
 
 Requires R with the `tidyverse`, `lme4`, `lmerTest`, and `rmarkdown` packages. From the `analysis/` folder:
