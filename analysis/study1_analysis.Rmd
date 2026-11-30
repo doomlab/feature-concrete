@@ -1,6 +1,6 @@
 ---
-title: "Study 1: Concreteness of cues and semantic features"
-author: "The Doom Lab"
+title: "Cue Concreteness and Semantic Features"
+author: "Erin M. Buchanan"
 date: "`r Sys.Date()`"
 output:
   html_document:
@@ -17,7 +17,12 @@ library(lmerTest)
 
 # Data
 
-Long-form feature listing data (one row per participant, cue, and feature word). All idiosyncratic responses are kept.
+- Long-form feature listing data (one row per participant, cue, and feature word). 
+- All idiosyncratic responses are kept.
+- Responses are ordered by listing order.
+- Processed so that each response is a single word. 
+- Subject id per participant, repeated when known (i.e., mturk participants who took multiple hits).
+- 
 
 ```{r load-data}
 fl <- read_csv("../data/08_words.csv")
