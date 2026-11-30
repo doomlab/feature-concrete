@@ -15,6 +15,8 @@ Analyses in [analysis/study1_analysis.Rmd](analysis/study1_analysis.Rmd):
 3. **Participant-level models.** The same hierarchy on the full long-form data with random intercepts for cue and participant, plus a random slope of (centered) cue concreteness by participant.
 4. **Chaining and surprisal.** Treating each answer as an ordered chain of features, tests whether concreteness drifts with position in the chain and whether the transition surprisal between consecutive features predicts concreteness, controlling for word frequency.
 
+5. **Sensitivity analysis (McRae and Vinson norms).** Repeats the cue-level correlation and the hierarchical cue-pair models (analyses 1 and 2) on the reprocessed McRae et al. (2005) and Vinson & Vigliocco (2008) feature norms. These are aggregated, so the participant-level and chaining analyses can't be repeated.
+
 Still to do: embedding-based semantic distance, corpus-based (for example OpenSubtitles) collocational frequency and next-word probabilities, and the remaining studies.
 
 ## Repository structure
@@ -31,6 +33,7 @@ Still to do: embedding-based semantic distance, corpus-based (for example OpenSu
 |---|---|---|
 | `data/08_words.csv` | Long-form feature listing data: one row per participant, cue, and feature word (with `position` in the answer). Participant ids are hashed. | Reprocessed feature listing data (Buchanan et al., 2019 word norms) |
 | `data/concreteness_norms.csv` | Concreteness ratings (1 = abstract, 5 = concrete) plus SUBTLEX frequency | Brysbaert, Warriner, & Kuperman (2014) |
+| `data/mcrae_vinson_features.csv` | Reprocessed McRae et al. (2005) and Vinson & Vigliocco (2008) feature norms in long form: `cue`, `feature`, `production_frequency` (number of participants listing it), and `source` (`m` = McRae, `v` = Vinson). 19,974 rows. | Word-Norms-2 project (`4 analysis/m and v prop/mv_reprocess.txt`) |
 | `data/lancaster_norms.csv` | Mean ratings on 11 sensorimotor dimensions, used to compute cue-feature distance | Lynott, Connell, Brysbaert, Brand, & Carney (2020) |
 
 ## Reproducing the analyses

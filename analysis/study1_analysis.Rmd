@@ -15,14 +15,13 @@ library(lme4)
 library(lmerTest)
 ```
 
-# Data
+# Cue-Feature Processed Data
 
 - Long-form feature listing data (one row per participant, cue, and feature word). 
 - All idiosyncratic responses are kept.
 - Responses are ordered by listing order.
 - Processed so that each response is a single word. 
 - Subject id per participant, repeated when known (i.e., mturk participants who took multiple hits).
-- 
 
 ```{r load-data}
 fl <- read_csv("../data/08_words.csv")
@@ -43,7 +42,7 @@ fl %>%
 
 ## Concreteness norms
 
-Brysbaert et al. (2014) concreteness ratings (1 = abstract, 5 = concrete), joined to both cues and features.
+- Brysbaert et al. (2014) concreteness ratings (1 = abstract, 5 = concrete), joined to both cues and features.
 
 ```{r concreteness}
 conc <- read_csv("../data/concreteness_norms.csv")
@@ -273,3 +272,131 @@ summary(s2)
 ```
 
 TODO: next-word prediction with a corpus: conditional probability of a word given the previous words within a 5-word window (for example "can" near "garbage"), for example from OpenSubtitles.
+
+# Sensitivity analysis: McRae and Vinson norms
+
+The McRae et al. (2005) and Vinson and Vigliocco (2008) feature norms were reprocessed to the same format as the cue-feature pairs above (see `data/mcrae_vinson_features.csv`). They only provide aggregated production frequencies, with no participant ids or answer order, so only the cue-level analyses (cue vs. feature concreteness and the hierarchical pair-level models) can be repeated; the participant-level and chaining analyses cannot.
+
+Two differences from our data limit direct comparison. First, these norms kept only features listed by enough participants, so idiosyncratic responses are removed. Second, production frequency is truncated at the low end because of that filtering, and its scale differs between the two studies, so it is z-scored within source. Distance and frequency are also z-scored here, so coefficients are on the same standardized scale as above, but the samples differ.
+
+```{r mv-data}
+mv <- read_csv("../data/mcrae_vinson_features.csv") %>%
+  mutate(cue = str_trim(str_to_lower(cue)), feature = str_trim(str_to_lower(feature))) %>%
+  group_by(source, cue, feature) %>%
+  summarise(production_frequency = sum(production_frequency), .groups = "drop")
+
+mv_pairs <- mv %>%
+  left_join(conc %>% select(cue = word, cue_concrete = concreteness), by = "cue") %>%
+  left_join(conc %>% select(feature = word, feature_concrete = concreteness), by = "feature")
+
+# coverage: how many pairs survive each merge
+mv_pairs %>%
+  group_by(source) %>%
+  summarise(pairs = n(),
+            cue_coverage = mean(!is.na(cue_concrete)),
+            feature_coverage = mean(!is.na(feature_concrete)),
+            .groups = "drop")
+
+mv_pairs <- mv_pairs %>%
+  filter(!is.na(cue_concrete), !is.na(feature_concrete),
+         cue %in% rownames(lanc_unit), feature %in% rownames(lanc_unit)) %>%
+  mutate(sem_distance = 1 - rowSums(lanc_unit[cue, , drop = FALSE] * lanc_unit[feature, , drop = FALSE])) %>%
+  group_by(source) %>%
+  mutate(z_freq = scale(production_frequency)[, 1]) %>%
+  ungroup() %>%
+  mutate(z_dist = scale(sem_distance)[, 1])
+
+mv_pairs %>%
+  group_by(source) %>%
+  summarise(pairs = n(), cues = n_distinct(cue), features = n_distinct(feature), .groups = "drop")
+```
+
+## Cue concreteness vs. feature concreteness
+
+```{r mv-correlation}
+mv_cue_means <- mv_pairs %>%
+  group_by(source, cue, cue_concrete) %>%
+  summarise(mean_feature_concrete = mean(feature_concrete), .groups = "drop")
+
+# the same cue can appear in both norms, so test within source and pooled
+mv_cue_means %>%
+  group_by(source) %>%
+  summarise(r = cor(cue_concrete, mean_feature_concrete), n = n(), .groups = "drop")
+
+mv_cue_pooled <- mv_pairs %>%
+  group_by(cue, cue_concrete) %>%
+  summarise(mean_feature_concrete = mean(feature_concrete), .groups = "drop")
+
+cor.test(mv_cue_pooled$cue_concrete, mv_cue_pooled$mean_feature_concrete)
+summary(lm(mean_feature_concrete ~ cue_concrete, data = mv_cue_pooled))
+
+ggplot(mv_cue_pooled, aes(cue_concrete, mean_feature_concrete)) +
+  geom_point(alpha = .4) +
+  geom_smooth(method = "lm") +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
+  labs(x = "Cue concreteness", y = "Mean feature concreteness",
+       caption = "McRae and Vinson norms. Dashed line: feature = cue") +
+  theme_minimal()
+```
+
+## Hierarchical mixed models
+
+Same steps as the main analysis, with a random intercept for cue. Cue concreteness is centered at the mean of the cues in this sample.
+
+```{r mv-hierarchical}
+mv_pairs <- mv_pairs %>%
+  mutate(cue_c = cue_concrete - mean(mv_cue_pooled$cue_concrete))
+
+mv0 <- lmer(feature_concrete ~ 1 + (1 | cue), data = mv_pairs, REML = FALSE)
+mv1 <- lmer(feature_concrete ~ cue_c + (1 | cue), data = mv_pairs, REML = FALSE)
+mv2 <- update(mv1, . ~ . + z_dist)
+mv3 <- update(mv2, . ~ . + z_freq)
+mv4 <- update(mv3, . ~ . + z_dist:z_freq)
+
+anova(mv0, mv1, mv2, mv3, mv4)
+summary(mv4)
+```
+
+## Does source moderate the effects?
+
+McRae and Vinson differ in how features were collected and which cues were sampled, and the within-source correlations above diverge. Source is added as a fixed effect (effect coded, so the other coefficients are averaged across McRae and Vinson), then interacted with each predictor. Cues in both norms share a random intercept.
+
+```{r mv-source}
+mv_pairs <- mv_pairs %>%
+  mutate(source = factor(source, levels = c("m", "v"), labels = c("McRae", "Vinson")))
+contrasts(mv_pairs$source) <- contr.sum(2)   # McRae = +1, Vinson = -1
+
+mv5 <- update(mv4, . ~ . + source)
+mv6 <- update(mv5, . ~ . + source:cue_c + source:z_dist + source:z_freq + source:z_dist:z_freq)
+
+anova(mv4, mv5, mv6)
+summary(mv6)
+```
+
+The same model fit separately in each source shows the source-specific estimates directly.
+
+```{r mv-by-source}
+mv_by_source <- mv_pairs %>%
+  group_by(source) %>%
+  group_modify(~ {
+    m <- lmer(feature_concrete ~ cue_c + z_dist * z_freq + (1 | cue), data = .x, REML = FALSE)
+    as_tibble(summary(m)$coefficients, rownames = "term")
+  }) %>%
+  ungroup() %>%
+  select(source, term, Estimate, `Std. Error`, `Pr(>|t|)`)
+
+mv_by_source
+```
+
+## Comparison with the feature listing data
+
+Do the fixed effects agree with the main data? The table compares the final-step estimates (standardized predictors; cue concreteness is on the raw rating scale in both).
+
+```{r mv-compare}
+bind_rows(
+  as_tibble(summary(m4)$coefficients, rownames = "term") %>% mutate(data = "Feature listing"),
+  as_tibble(summary(mv4)$coefficients, rownames = "term") %>% mutate(data = "McRae/Vinson")
+) %>%
+  select(data, term, Estimate, `Std. Error`, `Pr(>|t|)`) %>%
+  arrange(term, data)
+```
